@@ -1,5 +1,5 @@
 {
-  "about": "Retrieval questions over the TodoMVC seed corpus. expected holds seed ids (seed-<id> labels); kind is the filter a tool call would use. Wording is deliberately not copied from the issues for most questions.",
+  "about": "Retrieval questions over the TodoMVC seed corpus and the automation fixture. expected holds seed ids (seed-<id> labels) for Jira issues and path:line for automated scenarios; kind is the filter a tool call would use. Wording is deliberately not copied from the issues or scenarios for most questions. The automated-test questions were added in v0.2, written before the first run against them.",
   "questions": [
     { "q": "do we have a test that todos are still there after the browser is refreshed", "kind": "test-case", "expected": ["tc16"] },
     { "q": "bug where blank todos got created", "kind": "past-defect", "expected": ["d01"] },
@@ -22,6 +22,16 @@
     { "q": "URL hash routing such as #/active", "kind": "test-case", "expected": ["tc11"] },
     { "q": "finished items shown with a line through them", "kind": "test-case", "expected": ["tc07"] },
     { "q": "feature for finding todos by typing part of the text", "kind": "story", "expected": ["s09"] },
-    { "q": "requirement to remember the list between visits", "kind": "story", "expected": ["s07"] }
+    { "q": "requirement to remember the list between visits", "kind": "story", "expected": ["s07"] },
+    { "q": "automated check that renaming a todo keeps the number of items", "kind": "automated-test", "expected": ["src/features/todo-editing.feature:13"] },
+    { "q": "automation that edits an item by double clicking and pressing Enter", "kind": "automated-test", "expected": ["src/features/todo-editing.feature:7", "src/features/todo-editing.feature:13"] },
+    { "q": "automated test removing an item from the list", "kind": "automated-test", "expected": ["src/features/todo.feature:43"] },
+    { "q": "scenario marking one of several todos done while the other stays open", "kind": "automated-test", "expected": ["src/features/todo.feature:33"] },
+    { "q": "automated scenario going from the completed view back to all items", "kind": "automated-test", "expected": ["src/features/filter-todos-generated.feature:26"] },
+    { "q": "accessibility scan of the page filtered to finished items", "kind": "automated-test", "expected": ["src/features/accessibility.feature:18"] },
+    { "q": "automation adding three tasks in a row", "kind": "automated-test", "expected": ["src/features/todo.feature:18"] },
+    { "q": "automated test for removing finished items in one go", "kind": "automated-test", "expected": ["src/features/todo.feature:80"] },
+    { "q": "automated check that only unfinished todos show in the active view", "kind": "automated-test", "expected": ["src/features/todo.feature:53", "src/features/filter-todos-generated.feature:17"] },
+    { "q": "API test creating a new post", "kind": "automated-test", "expected": ["src/features/api.feature:15"] }
   ]
 }

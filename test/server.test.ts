@@ -2,7 +2,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { afterEach, describe, expect, it } from "vitest"
 import { JiraIssue } from "../src/jira/client.js"
-import { seedIssues } from "../src/rag/documents.js"
+import { LocalSource } from "../src/automation/source.js"
+import { FIXTURE_DIR, seedIssues } from "../src/rag/documents.js"
 import { IndexStore } from "../src/rag/store.js"
 import { createServer } from "../src/server.js"
 import { jqlString } from "../src/tools/jiraTools.js"
@@ -23,10 +24,11 @@ const LINKED = [
 
 let client: Client | undefined
 
-async function connect(issues: JiraIssue[] = [STORY, ...LINKED]) {
+// automation: also index the fixture copy of the Playwright repo's feature files
+async function connect(issues: JiraIssue[] = [STORY, ...LINKED], { automation = false } = {}) {
   const jira = fakeJira(issues)
   const embedder = new FakeEmbedder()
-  const store = new IndexStore(jira, "corpus", embedder, null)
+  const store = new IndexStore(jira, "corpus", embedder, null, automation ? new LocalSource(FIXTURE_DIR) : undefined)
   const server = createServer({ jira, project: "KAN", store })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)
@@ -49,7 +51,7 @@ describe("tool list", () => {
     const { tools } = await client.listTools()
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]))
 
-    expect(Object.keys(byName).sort()).toEqual(["check_coverage", "get_story", "refresh_index", "search_stories", "search_test_assets"])
+    expect(Object.keys(byName).sort()).toEqual(["check_coverage", "find_unautomated_tests", "get_story", "refresh_index", "search_stories", "search_test_assets"])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(true)
     expect(byName.get_story!.inputSchema.required).toEqual(["key"])
     expect(byName.search_test_assets!.inputSchema.required).toEqual(["query"])
@@ -151,7 +153,7 @@ describe("search_test_assets", () => {
     await client.callTool({ name: "search_test_assets", arguments: { query: "counter" } })
     const afterFirst = embedder.embedded
     await client.callTool({ name: "search_test_assets", arguments: { query: "filter" } })
-    expect(afterFirst).toBe(35 + 1) // the corpus once, then the query
+    expect(afterFirst).toBe(36 + 1) // the corpus once, then the query
     expect(embedder.embedded).toBe(afterFirst + 1) // only the new query
   })
 })
@@ -163,7 +165,7 @@ describe("check_coverage", () => {
 
     expect(out).toContain("# Coverage evidence for S06: Clear completed todos")
     expect(out.match(/^## AC\d/gm)).toHaveLength(3)
-    expect(out).toMatch(/## AC3: The button is hidden while no item is completed\nClosest test cases:\n1\. TC15 \[Test case · Done · linked to S06\]/)
+    expect(out).toMatch(/## AC3: The button is hidden while no item is completed\nClosest Jira test cases:\n1\. TC15 \[Test case · Done · linked to S06\]/)
     expect(out).toMatch(/D06 \[Past defect · Done · linked to S06\] Clear completed button visible/)
   })
 
@@ -183,6 +185,52 @@ describe("check_coverage", () => {
   })
 })
 
+describe("with the automation repo indexed", () => {
+  it("check_coverage adds the closest automated scenarios to each criterion, with a link to the line", async () => {
+    const { client } = await connect(seedIssues(), { automation: true })
+    const out = textOf(await client.callTool({ name: "check_coverage", arguments: { key: "S02" } }))
+
+    expect(out).toMatch(/18 test cases, 8 past defects, 19 automated scenarios/)
+    const ac1 = out.slice(out.indexOf("## AC1"), out.indexOf("## AC2"))
+    // Which scenario ranks first is the eval's job (real model); here: three, each with file:line and a link
+    const scenarios = ac1.slice(ac1.indexOf("Closest automated scenarios:"), ac1.indexOf("Related past defects"))
+    expect(scenarios.match(/^\d\. src\/features\/[\w-]+\.feature:\d+ \[Automated scenario · @/gm)).toHaveLength(3)
+    expect(scenarios).toMatch(/src\/features\/[\w-]+\.feature#L\d+/)
+  })
+
+  it("search_test_assets can be limited to automated scenarios", async () => {
+    const { client } = await connect(seedIssues(), { automation: true })
+    const out = textOf(await client.callTool({ name: "search_test_assets", arguments: { query: "delete todo", kind: "automated-test", limit: 3 } }))
+    const heads = out.split("\n").filter((l) => /^\d\. /.test(l))
+    expect(heads).toHaveLength(3)
+    for (const h of heads) expect(h).toContain("[Automated scenario")
+    expect(heads[0]).toMatch(/src\/features\/todo\.feature:43 .*Delete a todo item/)
+  })
+
+  it("find_unautomated_tests pairs each test case of a story with its closest scenarios", async () => {
+    const { client } = await connect(seedIssues(), { automation: true })
+    const out = textOf(await client.callTool({ name: "find_unautomated_tests", arguments: { story: "S01" } }))
+
+    expect(out).toMatch(/^# Jira test cases and their closest automated scenarios for S01\n4 test cases ·/)
+    expect(out.match(/^## TC0[1-4]: /gm)).toHaveLength(4)
+    expect(out.match(/^Closest automated scenarios:$/gm)).toHaveLength(4)
+    expect(out).toContain("Expected result")
+  })
+
+  it("refresh_index reports the scenarios and the sources", async () => {
+    const { client } = await connect(seedIssues(), { automation: true })
+    const out = textOf(await client.callTool({ name: "refresh_index", arguments: {} }))
+    expect(out).toMatch(/^Index rebuilt with 55 items: 10 stories, 18 test cases, 8 past defects, 19 automated scenarios\nsources: jira: corpus · automation: .+@local$/)
+  })
+
+  it("find_unautomated_tests explains how to turn automation on when no repo is indexed", async () => {
+    const { client } = await connect(seedIssues())
+    const result = await client.callTool({ name: "find_unautomated_tests", arguments: {} })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(/Set AUTOMATION_REPO/)
+  })
+})
+
 describe("refresh_index", () => {
   it("re-reads Jira and re-embeds only what changed", async () => {
     const issues = seedIssues()
@@ -193,7 +241,7 @@ describe("refresh_index", () => {
     issues.find((i) => i.key === "TC17")!.summary = "Test: Footer says 1 item left for a single open todo"
     const out = textOf(await client.callTool({ name: "refresh_index", arguments: {} }))
 
-    expect(out).toBe("Index rebuilt: 35 issues (9 stories, 18 test cases, 8 past defects).")
+    expect(out).toBe("Index rebuilt with 36 items: 10 stories, 18 test cases, 8 past defects, no automation repo configured\nsources: jira: corpus")
     expect(embedder.embedded).toBe(before + 1)
   })
 })

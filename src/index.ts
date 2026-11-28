@@ -6,6 +6,7 @@ import path from "node:path"
 import dotenv from "dotenv"
 import { loadConfig } from "./config.js"
 import { PROJECT_ROOT } from "./paths.js"
+import { automationSource } from "./automation/source.js"
 import { JiraClient } from "./jira/client.js"
 import { LocalEmbedder } from "./rag/embedder.js"
 import { defaultJql, IndexStore } from "./rag/store.js"
@@ -16,10 +17,11 @@ async function main(): Promise<void> {
   dotenv.config({ path: path.join(PROJECT_ROOT, ".env"), quiet: true })
   const config = loadConfig()
   const jira = new JiraClient(config.jira)
-  const store = new IndexStore(jira, process.env.RAG_JQL || defaultJql(config.project), new LocalEmbedder())
+  const automation = automationSource(process.env)
+  const store = new IndexStore(jira, process.env.RAG_JQL || defaultJql(config.project), new LocalEmbedder(), undefined, automation)
   const server = createServer({ jira, project: config.project, store })
   await server.connect(new StdioServerTransport())
-  console.error(`jira-rag-mcp ready · ${config.jira.baseUrl} · project ${config.project}`)
+  console.error(`jira-rag-mcp ready · ${config.jira.baseUrl} · project ${config.project}${automation ? ` · automation ${automation.id}` : ""}`)
 }
 
 main().catch((e) => {
