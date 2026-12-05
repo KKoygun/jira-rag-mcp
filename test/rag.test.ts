@@ -10,10 +10,10 @@ import { IndexStore } from "../src/rag/store.js"
 import { FakeEmbedder, fakeJira } from "./fakes.js"
 
 describe("documents", () => {
-  it("turns the seed into 35 documents of the right kinds, linked to their stories", () => {
+  it("turns the seed into 36 issues and the fixture into 19 scenarios, test cases linked to their stories", () => {
     const docs = seedDocs()
     const count = (kind: string) => docs.filter((d) => d.kind === kind).length
-    expect([count("story"), count("test-case"), count("past-defect")]).toEqual([9, 18, 8])
+    expect([count("story"), count("test-case"), count("past-defect"), count("automated-test")]).toEqual([10, 18, 8, 19])
     expect(docs.find((d) => d.seedId === "tc16")).toMatchObject({ kind: "test-case", stories: ["S07"] })
   })
 
@@ -56,7 +56,7 @@ describe("KnowledgeIndex", () => {
     const built = await KnowledgeIndex.build(seedDocs(), embedder)
     built.save(file)
 
-    expect(KnowledgeIndex.load(file, embedder)?.size).toBe(35)
+    expect(KnowledgeIndex.load(file, embedder)?.size).toBe(55)
     expect(KnowledgeIndex.load(file, Object.assign(new FakeEmbedder(), { model: "other" }))).toBeNull()
   })
 
@@ -66,7 +66,7 @@ describe("KnowledgeIndex", () => {
     const docs = seedDocs()
     docs[0]!.text += "\n- one more criterion"
     await KnowledgeIndex.build(docs, embedder, first)
-    expect(embedder.embedded).toBe(35 + 1)
+    expect(embedder.embedded).toBe(55 + 1)
   })
 })
 
@@ -77,8 +77,8 @@ describe("IndexStore", () => {
     ;(await KnowledgeIndex.build([], embedder)).save(file)
 
     const index = await new IndexStore(fakeJira(seedIssues()), "corpus", embedder, file).get()
-    expect(index.size).toBe(35)
-    expect(KnowledgeIndex.load(file, embedder)?.size).toBe(35)
+    expect(index.size).toBe(36)
+    expect(KnowledgeIndex.load(file, embedder)?.size).toBe(36)
   })
 })
 

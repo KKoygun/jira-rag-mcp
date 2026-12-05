@@ -1,7 +1,8 @@
 // Demo QA knowledge for the TodoMVC app (https://demo.playwright.dev/todomvc), seeded into Jira
 // by npm run seed:jira. Built so the RAG has something real to find:
 //   - coverage differs on purpose: some stories are fully tested, S02 and S05 only partly,
-//     and S09 (search) is new with no test cases at all
+//     S09 (search) is new with no test cases at all, and S10 (delete) is automated
+//     in the Playwright repo but has no Jira test case
 //   - test cases and defects often use other words than their story ("page refresh",
 //     "browser storage" vs "reload", "localStorage"), so keyword search alone falls short
 // Every issue gets the label rag-demo plus its own seed-<id> label, which keeps re-runs idempotent.
@@ -367,6 +368,22 @@ export const STORIES: SeedStory[] = [
       "Matching ignores upper and lower case",
       "Search works together with the All, Active and Completed views",
       "Clearing the search field shows the full list again",
+    ],
+    tests: [],
+    defects: [],
+  },
+  {
+    // Automated in the Playwright repo but never written up as a Jira test case:
+    // the "automated, not tested manually" case for check_coverage
+    id: "s10",
+    summary: "Delete a todo item",
+    area: "delete",
+    status: "Done",
+    story: "As a user I want to remove a task I no longer need.",
+    acceptance: [
+      "Each item has a delete button that appears when the item is hovered",
+      "Deleting an item removes only that item from the list",
+      "The items-left counter drops by one when an active item is deleted",
     ],
     tests: [],
     defects: [],

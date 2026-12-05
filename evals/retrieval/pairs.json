@@ -1,0 +1,12 @@
+{
+  "about": "Jira test case (seed id) → the automated scenario that performs the same check, labelled by reading both. Only test cases that have such a scenario are listed; the others (blank input, trimming, uncomplete, toggle all, highlight, clear-button visibility, persistence, counter wording) have none in the fixture. Written in v0.2 after one live run showed KAN-5 pairing with the wrong scenario, before measuring any of the pairs.",
+  "pairs": [
+    { "test": "tc01", "expected": ["src/features/todo.feature:12"] },
+    { "test": "tc02", "expected": ["src/features/todo.feature:18"] },
+    { "test": "tc06", "expected": ["src/features/todo-editing.feature:7"] },
+    { "test": "tc07", "expected": ["src/features/todo.feature:27"] },
+    { "test": "tc11", "expected": ["src/features/todo.feature:53", "src/features/filter-todos-generated.feature:17"] },
+    { "test": "tc12", "expected": ["src/features/todo.feature:61"] },
+    { "test": "tc14", "expected": ["src/features/todo.feature:80"] }
+  ]
+}
